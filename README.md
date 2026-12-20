@@ -33,4 +33,4 @@ Run it via `cargo run` and embed it in your blog like this:
 or open the http://HOST:PORT/example page in your browser to see what it can look like.
 
 **Note:** This service sets a cookie to remember who reacted to what.  
-If you blog sits on `example.com`, route `example.com/sentiments` to this service. Subdomains are normally also considered same-site by browsers.
+If your blog sits on `example.com`, route `example.com/sentiments` to this service. Subdomains are normally also considered same-site by browsers.
