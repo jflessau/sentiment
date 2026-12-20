@@ -24,13 +24,13 @@ Rename `.env.example` to `.env` and alter the vars if you like:
 Run it via `cargo run` and embed it in your blog like this:
 
 ```
-<iframe style="border: none; width: 100%; height: 2rem;"
-        src="/sentiments/test"
+<iframe style="border: none; width: 100%; height: 6rem;"
+        src="http://localhost:1313/sentiments/test"
         title="sentiments">
 </iframe>
 ```
 
-or open the http://<HOST>:<PORT>/example page in your browser to see what it can look like.
+or open the http://HOST:PORT/example page in your browser to see what it can look like.
 
 **Note:** This service sets a cookie to remember who reacted to what.  
 If you blog sits on `example.com`, route `example.com/sentiments` to this service. Subdomains are normally also considered same-site by browsers.
