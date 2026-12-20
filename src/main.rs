@@ -34,8 +34,7 @@ async fn main() {
     let rust_log = env_var("RUST_LOG").unwrap_or_else(|_| "warn,sentiment=debug".into());
     let host = env_var("HOST").unwrap_or("0.0.0.0".to_string());
     let port = env_var("PORT").unwrap_or("1313".to_string());
-    let sentiments =
-        env_var("SENTIMENTS").unwrap_or("👍, 👎, 👋, 🤔, 🚀, 🤮, 👌, 💯, 😎, 🤖".to_string());
+    let sentiments = env_var("SENTIMENTS").unwrap_or("👍, 👎, 👋, 🚀".to_string());
     let db_file = env_var("DB_FILE").unwrap_or("data/turso.db".to_string());
 
     // setup logging

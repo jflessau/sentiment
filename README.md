@@ -1,0 +1,28 @@
+# sentiment
+
+A reaction backend for your SSG blog.
+
+Customize reactions, and embed it via iframe.
+
+### Usage
+
+Rename `.env.example` to `.env` and alter the vars if you like:
+
+| Var        | Default              | Description               |
+| ---------- | -------------------- | ------------------------- |
+| RUST_LOG   | warn,sentiment=debug | Log level                 |
+| HOST       | `0.0.0.0`            | Server host               |
+| PORT       | 1313                 | Server port               |
+| DB_FILE    | `date/turso.db`      | Path to database file     |
+| SENTIMENTS | `👍, 👎, 👋, 🚀`     | Comma separated reactions |
+
+Run it via `cargo run` and embed it in your blog like this:
+
+```
+<iframe style="border: none; width: 100%; height: 2rem;"
+        src="/sentiments/test"
+        title="sentiments">
+</iframe>>
+```
+
+or open the http://<HOST>:<PORT>/example page in your browser to see what it can look like.
