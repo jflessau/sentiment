@@ -1,0 +1,9 @@
+.git
+.github
+.DS_Store
+.data
+.env
+.env.example
+.gitignore
+dockerfile
+*.md

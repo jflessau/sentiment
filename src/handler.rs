@@ -11,7 +11,7 @@ use axum_extra::extract::{CookieJar, cookie::Cookie};
 use tracing::{error, info, trace};
 use uuid::Uuid;
 
-const COOKIE_KEY: &'static str = "sub";
+const COOKIE_KEY: &str = "sub";
 
 pub async fn health() -> StatusCode {
     StatusCode::OK
@@ -27,7 +27,7 @@ pub async fn get(
 
     trace!(
         "serving sentiments for {content_id}, sub: {sub}",
-        sub = sub.clone().map(|s| s).unwrap_or("unknown".to_string())
+        sub = sub.clone().unwrap_or("unknown".to_string())
     );
 
     match get_sentiments(state.conn, &state.sentiments, content_id, &sub).await {
@@ -35,7 +35,7 @@ pub async fn get(
             error!("failed to serve for {content_id}, sub: {sub:?}, error {err:#?}");
             Html("".to_string())
         }
-        Ok(sentiments) => html(&content_id, &sentiments),
+        Ok(sentiments) => html(content_id, &sentiments),
     }
 }
 
@@ -92,12 +92,11 @@ pub async fn example() -> Html<String> {
     )
 }
 
-fn html(content_id: &str, sentiments: &Vec<Sentiment>) -> Html<String> {
+fn html(content_id: &str, sentiments: &[Sentiment]) -> Html<String> {
     let sentiments =sentiments
         .iter()
         .map(|s| {
-            let style = s.applied.then_some("color: white; background: blue; border: none; border-radius: 3px;")
-                .unwrap_or("color: blue; background: white;");
+            let style = if s.applied { "color: white; background: blue; border: none; border-radius: 3px;" } else { "color: blue; background: white;" };
 
             format!(
                 r#"

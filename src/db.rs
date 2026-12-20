@@ -2,10 +2,7 @@ use anyhow::{Result, bail};
 use tracing::{debug, error, info, warn};
 use turso::{Connection, Value};
 
-pub async fn run_migrations(
-    conn: &Connection,
-    sentiments: &Vec<String>,
-) -> Result<(), anyhow::Error> {
+pub async fn run_migrations(conn: &Connection, sentiments: &[String]) -> Result<(), anyhow::Error> {
     // create sentiment table
 
     conn.execute(
@@ -113,7 +110,7 @@ pub struct Sentiment {
 
 pub async fn get_sentiments(
     conn: Connection,
-    available: &Vec<String>,
+    available: &[String],
     content_id: &str,
     sub: &Option<String>,
 ) -> Result<Vec<Sentiment>> {
@@ -161,8 +158,7 @@ pub async fn get_sentiments(
         let applied = fb
             .iter()
             .filter(|fb| fb.sentiment == label)
-            .filter(|fb| sub.as_ref().map(|s| *s == fb.sub).unwrap_or(false))
-            .next()
+            .find(|fb| sub.as_ref().map(|s| *s == fb.sub).unwrap_or(false))
             .is_some();
 
         res.push(Sentiment {
@@ -178,7 +174,7 @@ pub async fn get_sentiments(
 
 pub async fn create_sentiment(
     conn: Connection,
-    available: &Vec<String>,
+    available: &[String],
     label: &String,
     content_id: &str,
     sub: &String,

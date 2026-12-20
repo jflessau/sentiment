@@ -2,7 +2,10 @@
 
 A reaction backend for your SSG blog.
 
-Customize reactions, and embed it via iframe.
+- Customize reactions
+- Embed it via iframe
+
+👉 [Demo](https://sentiment.jflessau.com)
 
 ### Usage
 
@@ -13,7 +16,7 @@ Rename `.env.example` to `.env` and alter the vars if you like:
 | RUST_LOG   | warn,sentiment=debug | Log level                 |
 | HOST       | `0.0.0.0`            | Server host               |
 | PORT       | 1313                 | Server port               |
-| DB_FILE    | `date/turso.db`      | Path to database file     |
+| DB_FILE    | `data/turso.db`      | Path to database file     |
 | SENTIMENTS | `👍, 👎, 👋, 🚀`     | Comma separated reactions |
 
 Run it via `cargo run` and embed it in your blog like this:

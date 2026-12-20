@@ -5,7 +5,6 @@ use axum::{
     Router,
     routing::{get, post},
 };
-use dotenv;
 use std::collections::HashSet;
 use std::env::var as env_var;
 use std::net::SocketAddr;
@@ -51,10 +50,9 @@ async fn main() {
     let mut seen = HashSet::new();
     let sentiments = sentiments
         .split(",")
-        .into_iter()
         .map(|s| s.trim().to_string())
         .filter(|s| seen.insert(s.clone()))
-        .filter(|s| s.len() > 0 && s.len() < 256)
+        .filter(|s| !s.is_empty() && s.len() < 256)
         .collect::<Vec<String>>();
 
     info!("sentiments: {sentiments:?}");
