@@ -212,5 +212,7 @@ pub async fn create_sentiment(
     let mut query = conn.prepare(query).await?;
     query.execute([content_id, label, sub]).await?;
 
+    info!("stored sentiment {label} for {content_id} from {sub}");
+
     Ok(())
 }

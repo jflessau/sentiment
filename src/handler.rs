@@ -8,7 +8,7 @@ use axum::{
     response::{Html, Redirect},
 };
 use axum_extra::extract::{CookieJar, cookie::Cookie};
-use tracing::{error, info, trace};
+use tracing::{error, trace};
 use uuid::Uuid;
 
 const COOKIE_KEY: &str = "sub";
@@ -46,8 +46,6 @@ pub async fn create(
 ) -> Result<(CookieJar, Redirect), StatusCode> {
     let id = content_id.trim();
 
-    info!("storing sentiment '{sentiment}' for {id}");
-
     // read or create sub id
 
     let sub = jar
@@ -78,10 +76,10 @@ pub async fn example() -> Html<String> {
         r#"
             <!DOCTYPE html>
             <html>
-                <body>
+                <body style="height: fit-content; padding: 0; margin: 0;">
                     <h1>Sentiment</h1>
                     <p>Lorem ipsum dolor sit amet.</p>
-                    <iframe style="border: none; width: 100%; height: 2rem;"
+                    <iframe style="border: none; width: 100%; height: auto;"
                             src="/sentiments/test"
                             title="sentiments">
                     </iframe>
@@ -96,28 +94,35 @@ fn html(content_id: &str, sentiments: &[Sentiment]) -> Html<String> {
     let sentiments =sentiments
         .iter()
         .map(|s| {
-            let style = if s.applied { "color: white; background: blue; border: none; border-radius: 3px;" } else { "color: blue; background: white;" };
+            let style = if s.applied { "color: white; background: blue;" } else { "color: black; background: white;" };
 
             format!(
                 r#"
                     <button
                         formaction="/sentiments/{content_id}/{label}"
                         formmethod="post"
-                        style="font:monospace; border: none; border-radius: 3px; cursor: pointer; {style}"
+                        style="font:monospace; font-size: inherit; border: 1px solid gray; border-radius: 6px; cursor: pointer; {style}; padding: 0.25rem 0.5rem;"
                     >
-                        {label}
+                        {label} <small>{count}</small>
                     </button>
                 "#,
-                label = s.label
+                label = s.label,
+                count = s.count
             )
         })
         .collect::<String>();
 
     Html(format!(
         r#"
-                <form style="display: flex; flex-direction: row; gap: 0.5rem; font-size: 1rem;">
-                    {sentiments}
-                </form>
-            "#
+        <!doctype html>
+            <html>
+                <head><meta charset="utf-8"></head>
+                <body style="margin: 0; padding: 0;">
+                    <form style="display: flex; flex-direction: row; gap: 0.5rem; flex-wrap: wrap; font-size: 1.2rem;">
+                        {sentiments}
+                    </form>
+                </body>
+            </html>
+        "#
     ))
 }
