@@ -1,6 +1,6 @@
 use crate::{
     AppState,
-    db::{Sentiment, get_sentiments},
+    db::{Sentiment, create_sentiment, get_sentiments},
 };
 use axum::{
     extract::{Path, State},
@@ -8,7 +8,10 @@ use axum::{
     response::{Html, Redirect},
 };
 use axum_extra::extract::{CookieJar, cookie::Cookie};
-use tracing::{debug, error, info};
+use tracing::{error, info, trace};
+use uuid::Uuid;
+
+const COOKIE_KEY: &'static str = "sub";
 
 pub async fn health() -> StatusCode {
     StatusCode::OK
@@ -20,16 +23,16 @@ pub async fn get(
     jar: CookieJar,
 ) -> Html<String> {
     let content_id = content_id.trim();
-    let sub_id = jar.get("session_id").map(|v| v.value().to_string());
+    let sub = jar.get(COOKIE_KEY).map(|v| v.value().to_string());
 
-    debug!(
+    trace!(
         "serving sentiments for {content_id}, sub: {sub}",
-        sub = sub_id.clone().map(|s| s).unwrap_or("unknown".to_string())
+        sub = sub.clone().map(|s| s).unwrap_or("unknown".to_string())
     );
 
-    match get_sentiments(state.conn, &state.sentiments, content_id, &sub_id).await {
+    match get_sentiments(state.conn, &state.sentiments, content_id, &sub).await {
         Err(err) => {
-            error!("failed to server for {content_id}, sub: {sub_id:?}, error {err:#?}");
+            error!("failed to serve for {content_id}, sub: {sub:?}, error {err:#?}");
             Html("".to_string())
         }
         Ok(sentiments) => html(&content_id, &sentiments),
@@ -37,33 +40,68 @@ pub async fn get(
 }
 
 pub async fn create(
-    Path((id, sentiment)): Path<(String, String)>,
+    Path((content_id, sentiment)): Path<(String, String)>,
     State(state): State<AppState>,
     jar: CookieJar,
 ) -> Result<(CookieJar, Redirect), StatusCode> {
-    let id = id.trim();
+    let id = content_id.trim();
 
     info!("storing sentiment '{sentiment}' for {id}");
 
-    let sub_id = uuid::Uuid::new_v4();
+    // read or create sub id
+
+    let sub = jar
+        .get(COOKIE_KEY)
+        .map(|v| v.value().to_string())
+        .unwrap_or(Uuid::new_v4().to_string());
+
+    // create sentiment
+
+    if let Err(err) =
+        create_sentiment(state.conn, &state.sentiments, &sentiment, &content_id, &sub).await
+    {
+        error!(
+            "failed to create sentiment for {content_id}, sub: {sub}, sentiment: {sentiment}, error: {err:?}"
+        );
+    }
+
+    // set cookie and redirect to get handler route
+
     Ok((
-        jar.add(Cookie::new("sub_id", sub_id.to_string())),
+        jar.add(Cookie::new("sub", sub.to_string())),
         Redirect::to(&format!("/sentiments/{id}")),
     ))
+}
+
+pub async fn example() -> Html<String> {
+    Html(
+        r#"
+            <!DOCTYPE html>
+            <html>
+                <body>
+                    <h1>Sentiment</h1>
+                    <p>Lorem ipsum dolor sit amet.</p>
+                    <iframe style="border: none; width: 100%; height: 2rem;"
+                            src="/sentiments/test"
+                            title="sentiments">
+                    </iframe>
+                </body>
+            </html>
+        "#
+        .to_string(),
+    )
 }
 
 fn html(content_id: &str, sentiments: &Vec<Sentiment>) -> Html<String> {
     let sentiments =sentiments
         .iter()
         .map(|s| {
-            let disabled = s.applied.then_some("disabled").unwrap_or("");
             let style = s.applied.then_some("color: white; background: blue; border: none; border-radius: 3px;")
                 .unwrap_or("color: blue; background: white;");
 
             format!(
                 r#"
                     <button
-                        {disabled}
                         formaction="/sentiments/{content_id}/{label}"
                         formmethod="post"
                         style="font:monospace; border: none; border-radius: 3px; cursor: pointer; {style}"

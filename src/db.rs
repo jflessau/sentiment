@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use tracing::{debug, error, info};
+use tracing::{debug, error, info, warn};
 use turso::{Connection, Value};
 
 pub async fn run_migrations(
@@ -12,7 +12,7 @@ pub async fn run_migrations(
         r#"
             CREATE TABLE IF NOT EXISTS
                 sentiment (
-                    label TEXT PRIMARY KEY CHECK(TRIM(label) = sentiment AND LENGTH(label) > 0),
+                    label TEXT PRIMARY KEY CHECK(TRIM(label) = label AND LENGTH(label) > 0),
                     position INTEGER UNIQUE
                 )
         "#,
@@ -66,7 +66,7 @@ pub async fn run_migrations(
     for (n, s) in sentiments.iter().enumerate() {
         let mut stmt = conn
             .prepare(
-                "INSERT INTO sentiment (sentiment, position) VALUES(?1, ?2) ON CONFLICT DO NOTHING",
+                "INSERT INTO sentiment (label, position) VALUES(?1, ?2) ON CONFLICT DO NOTHING",
             )
             .await
             .inspect_err(|e| error!("failed to insert sentiment {s} at {n}, error: {e:?}"))?;
@@ -91,6 +91,19 @@ pub async fn run_migrations(
     Ok(())
 }
 
+#[derive(Debug)]
+pub struct SentimentDb {
+    pub label: String,
+    pub position: i64,
+}
+
+#[derive(Debug)]
+pub struct FeedbackDb {
+    sentiment: String,
+    sub: String,
+}
+
+#[derive(Debug)]
 pub struct Sentiment {
     pub label: String,
     pub position: i64,
@@ -102,36 +115,34 @@ pub async fn get_sentiments(
     conn: Connection,
     available: &Vec<String>,
     content_id: &str,
-    sub_id: &Option<String>,
+    sub: &Option<String>,
 ) -> Result<Vec<Sentiment>> {
-    let query = r#"
-        select
-            s.sentiment,
-            s.position,
-            sum(case when fg.content_id is null then 0 else 1 end),
-            case when fs.content_id is not null then true else false end
-        from
-            sentiment s
-        outer join
-            feedback fg on fg.sentiment = s.sentiment and fg.content_id = ?1
-        outer join
-            feedback fs on fs.sentiment = s.sentiment and fs.sub = &2
-        order by
-            s.position asc
-    "#;
-
+    let query = "select sentiment, sub from feedback where content_id = ?1";
     let mut stmnt = conn.prepare(query).await?;
-    let mut rows = stmnt
-        .query([
-            content_id,
-            sub_id.clone().unwrap_or("".to_string()).as_str(),
-        ])
-        .await?;
+    let mut feedback_rows = stmnt.query([content_id]).await?;
+
+    let mut fb = vec![];
+    loop {
+        let Some(r) = feedback_rows.next().await? else {
+            break;
+        };
+        let Value::Text(sentiment) = r.get_value(0)? else {
+            bail!("col 0 must be text")
+        };
+        let Value::Text(sub) = r.get_value(1)? else {
+            bail!("col 1 must be text")
+        };
+
+        fb.push(FeedbackDb { sentiment, sub })
+    }
+
+    let query = "select label, position from sentiment";
+    let mut stmnt = conn.prepare(query).await?;
+    let mut sentiment_rows = stmnt.query(()).await?;
 
     let mut res = vec![];
-
     loop {
-        let Some(r) = rows.next().await? else {
+        let Some(r) = sentiment_rows.next().await? else {
             break;
         };
 
@@ -141,32 +152,69 @@ pub async fn get_sentiments(
         let Value::Integer(position) = r.get_value(1)? else {
             bail!("col 1 must be int")
         };
-        let Value::Integer(count) = r.get_value(2)? else {
-            bail!("col 2 must be int")
-        };
-        let Value::Integer(applied) = r.get_value(3)? else {
-            bail!("col 3 must be int")
-        };
 
         if !available.contains(&label) {
             continue;
         }
 
+        let count = fb.iter().filter(|fb| fb.sentiment == label).count() as i64;
+        let applied = fb
+            .iter()
+            .filter(|fb| fb.sentiment == label)
+            .filter(|fb| sub.as_ref().map(|s| *s == fb.sub).unwrap_or(false))
+            .next()
+            .is_some();
+
         res.push(Sentiment {
             label,
             position,
             count,
-            applied: applied == 1,
+            applied,
         });
     }
 
-    Ok(available
-        .into_iter()
-        .map(|s| Sentiment {
-            label: s.to_string(),
-            position: 0,
-            count: 0,
-            applied: false,
-        })
-        .collect())
+    Ok(res)
+}
+
+pub async fn create_sentiment(
+    conn: Connection,
+    available: &Vec<String>,
+    label: &String,
+    content_id: &str,
+    sub: &String,
+) -> Result<()> {
+    if !available.contains(label) {
+        warn!("{label} is no longer available, skipping insert");
+        return Ok(());
+    }
+
+    let query = "select sub from feedback where sub = ?1 and content_id = ?2 and sentiment = ?3";
+    let mut stmnt = conn.prepare(query).await?;
+    let mut rows = stmnt.query([sub, content_id, label]).await?;
+
+    if rows.next().await?.is_some() {
+        info!("deleting sentiment {label} for {content_id} from {sub}");
+        let query = "delete from feedback where sub = ?1 and content_id = ?2 and sentiment = ?3";
+        let mut stmnt = conn.prepare(query).await?;
+        stmnt.execute([sub, content_id, label]).await?;
+
+        return Ok(());
+    }
+
+    let query = r#"
+        INSERT INTO
+            feedback
+        (
+            content_id,
+            sentiment,
+            sub,
+            timestamp_utc
+        )
+        VALUES (?1, ?2, ?3, UNIXEPOCH()) ON CONFLICT DO NOTHING
+    "#;
+
+    let mut query = conn.prepare(query).await?;
+    query.execute([content_id, label, sub]).await?;
+
+    Ok(())
 }

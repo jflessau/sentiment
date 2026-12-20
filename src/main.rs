@@ -94,6 +94,7 @@ pub async fn serve<A: ToSocketAddrs>(addr: A, state: AppState) {
 
     let router = Router::new()
         .route("/health", get(handler::health))
+        .route("/example", get(handler::example))
         .route("/sentiments/{id}", get(handler::get))
         .route("/sentiments/{id}/{sentiment}", post(handler::create))
         .with_state(state);
