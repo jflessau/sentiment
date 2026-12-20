@@ -1,0 +1,12 @@
+# secret
+.env
+
+# macos
+.DS_Store
+
+# rust
+/target
+
+# data
+data/*
+!data/.gitkeep

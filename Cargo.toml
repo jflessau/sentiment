@@ -1,0 +1,30 @@
+[package]
+name = "sentiment"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# rt
+tokio = { version = "1.48.0", default-features = false, features = ["full"] }
+
+# server
+axum = { version = "0.8.9", features = ["macros", "ws"] }
+axum-extra = { version = "0.12", features = ["cookie", "typed-header"] }
+
+# db
+# turso = "0.8.4" # TODO: use once the bug preventing it to compile on rust 1.100 is gone
+turso = { git = "https://github.com/tursodatabase/turso.git", ref = "main" }
+
+# api io
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1.0.145"
+# jiff = { version = "1.1.1", features = ["serde"] }
+
+# log
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3.19", features = ["env-filter", "fmt"] }
+
+# util
+dotenv = "0.15.0"
+anyhow = "1.0.105"
+uuid = { version = "1.29.3", features = ["v4"] }
