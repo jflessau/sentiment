@@ -7,7 +7,7 @@ A minimal reaction backend for your SSG blog.
 - Customize reactions
 - Embed it via iframe
 
-👉 [Demo](https://sentiment.jflessau.com)
+👉 [Demo](https://jflessau.com/dev/reactions)
 
 ## Usage
 
